@@ -1,0 +1,7 @@
+# Output and analysis folders
+data/data_out/
+analysis/
+
+# MATLAB autosave and temporary files
+*.asv
+*.m~
