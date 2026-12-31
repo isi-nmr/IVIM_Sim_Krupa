@@ -1,27 +1,49 @@
 function config = GenerateCartesianEchoes(config)
 
-    SI_map     = config.phantom.SI_1024;
+    % Samples k-space, adds noise to echoes and reconstructs magnitude images.
+    % Without SI_1024 the stored noise-free echoes are reused.
+
     phEncSteps = config.acquisition.kSampling.phEncSteps;
     nSamples   = config.acquisition.kSampling.nSamples;
+    nPoints    = phEncSteps * nSamples;
 
-    nFrames = size(SI_map, 3);
-    echoSignals  = zeros(phEncSteps, nSamples, nFrames);
-    SI_map_recon = zeros(phEncSteps, nSamples, nFrames);
+    if isfield(config.phantom, 'SI_1024')
+        SI_map = config.phantom.SI_1024;
 
-    for frame = 1:nFrames
-        image = imresize(SI_map(:, :, frame), [phEncSteps, nSamples], 'Method', 'bilinear');
+        [H, W, nFrames] = size(SI_map);
+        if phEncSteps > H || nSamples > W
+            error('GenerateCartesianEchoes: kSampling (%d x %d) exceeds phantom size (%d x %d).', ...
+                  phEncSteps, nSamples, H, W);
+        end
 
-        % forward: image -> k-space
-        kspace = fftshift(fft2(fftshift(image))) / numel(image);
-        echoSignals(:, :, frame) = kspace;
+        % central part of k-space
+        rows = floor(H/2) + 1 - floor(phEncSteps/2) + (0:phEncSteps-1);
+        cols = floor(W/2) + 1 - floor(nSamples/2)   + (0:nSamples-1);
 
-        % inverse: k-space -> reconstructed image
-        kspace_shifted = ifftshift(kspace);
-        img_recon = ifft2(kspace_shifted) * numel(kspace_shifted);
-        SI_map_recon(:, :, frame) = ifftshift(img_recon);
+        echoSignals = zeros(phEncSteps, nSamples, nFrames);
+        for frame = 1:nFrames
+            % image -> k-space
+            kspace_full = fftshift(fft2(ifftshift(SI_map(:, :, frame)))) / (H * W);
+
+            % 1 row = 1 echo
+            echoSignals(:, :, frame) = kspace_full(rows, cols);
+        end
+        config.phantom.kSpace = echoSignals;
+    else
+        echoSignals = config.phantom.kSpace;
     end
 
-    config.phantom.kSpace = echoSignals;
-    config.phantom.SI_clean = SI_map_recon; % noise-free, noise is added in AddNoise
+    % complex Gaussian noise
+    rng(config.acquisition.seed);
+    SD = config.acquisition.noiseSD;
+    echoSignals = echoSignals + SD * randn(size(echoSignals)) + 1i * SD * randn(size(echoSignals));
+
+    SI = zeros(size(echoSignals));
+    for frame = 1:size(echoSignals, 3)
+        % k-space -> magnitude image
+        img_recon = fftshift(ifft2(ifftshift(echoSignals(:, :, frame)))) * nPoints;
+        SI(:, :, frame) = abs(img_recon);
+    end
+    config.phantom.SI = SI;
 
 end

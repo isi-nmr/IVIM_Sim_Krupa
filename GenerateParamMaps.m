@@ -5,23 +5,26 @@ function config = GenerateParamMaps(config, output_folder, filename)
             config = OneStep(config);
         case 'TwoStep'
             config = TwoStep(config);
+        case 'TwoStepIntercept'
+            config = TwoStepIntercept(config);
+        otherwise
+            error('Unknown estimation algorithm: %s', config.estimate.algorithm);
     end
 
     if config.io.saveMaps
-        % stores the estimated maps with labels
-        % load back with: maps = load(file); maps.EstimatedParamMaps.D, maps.roiParam.D, ...
 
         if ~exist(output_folder, 'dir')
             mkdir(output_folder);
         end
 
-        maps.EstimatedParamMaps = config.EstimatedParamMaps;  % D, Dstar, f, S0 (phEncSteps x nSamples)
-        maps.estimate           = config.estimate;            % algorithm, threshold, minSI
-        maps.acquisition        = config.acquisition;         % bValues, kSampling, noiseSD, seed
-        maps.roiParam           = config.roiParam;            % ground truth D, Dstar, f, S0
-        maps.trueParamMaps      = config.trueParamMaps;       % ground truth maps (phEncSteps x nSamples)
+        maps.EstimatedParamMaps = config.EstimatedParamMaps;
+        maps.estimate           = config.estimate;
+        maps.acquisition        = config.acquisition;
+        maps.roiParam           = config.roiParam;            % true values
+        maps.trueParamMaps      = config.trueParamMaps;
         maps.created            = char(datetime('now'));
 
+        filename = sprintf('%s_SNR_%.0f.mat', filename, config.acquisition.SNR);
         save(fullfile(output_folder, filename), '-struct', 'maps');
     end
 end

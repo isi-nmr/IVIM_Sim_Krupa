@@ -6,9 +6,9 @@ function config = ComputeSIMap(config)
 
     [H, W] = size(phantom_img);
 
-    % vectorised lookup: row 1 of the table = background (index 0), row n+1 = ROI n
+    % lookup table, first row = background
     idx = double(phantom_img);
-    idx(idx < 0 | idx > size(roiSI, 1)) = 0;   % unknown index -> background
+    idx(idx < 0 | idx > size(roiSI, 1)) = 0;
     lut = [zeros(1, nB); roiSI];
     SI_map = reshape(lut(idx(:) + 1, :), H, W, nB);
 

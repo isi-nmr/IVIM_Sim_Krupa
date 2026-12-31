@@ -4,9 +4,9 @@ function config = ComputeIVIMSi(config)
     D = config.roiParam.D;
     Dstar = config.roiParam.Dstar;
     S0 = config.roiParam.S0;
-    b = config.acquisition.bValues(:)';  %1 x nB
+    b = config.acquisition.bValues(:)';
     
-    % bi-exponential IVIM equation
+    % biexponential IVIM model
     config.roiParam.SI = S0 .* (f .* exp(-Dstar .* b) + (1 - f) .* exp(-D .* b));
     
 end
